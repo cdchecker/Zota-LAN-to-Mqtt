@@ -1,0 +1,45 @@
+[Unit]
+Description=ZOTA SmartSE → MQTT bridge (Wirenboard)
+Documentation=https://wirenboard.com/wiki/MQTT
+After=network-online.target mosquitto.service wb-mqtt.service
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=zota
+Group=zota
+
+# Куда установлен bridge (см. install.sh)
+WorkingDirectory=/opt/zota-bridge
+# Запуск через venv если есть, иначе системный python3 (с python3-paho-mqtt).
+# install.sh создаёт /opt/zota-bridge/venv; если его нет (fallback на
+# системный python3-paho-mqtt), используется /usr/bin/python3.
+ExecStart=/bin/bash -c 'PY=/opt/zota-bridge/venv/bin/python; [ -x "$PY" ] || PY=/usr/bin/python3; exec "$PY" /opt/zota-bridge/zota_mqtt_bridge.py --env-file /etc/zota/zota-mqtt-bridge.env'
+
+# Конфигурация из env-файла (ключи ZOTA_*, MQTT_*, WB_*)
+EnvironmentFile=/etc/zota/zota-mqtt-bridge.env
+
+# Лог — в systemd journal (не в файлы)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=zota-bridge
+
+# Автоперезапуск
+Restart=on-failure
+RestartSec=10
+
+# Чистое завершение
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# Безопасность (минимальные ограничения, bridge нужен сеть + /opt/zota-bridge)
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/zota-bridge
+
+[Install]
+WantedBy=multi-user.target
